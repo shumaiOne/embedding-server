@@ -1,0 +1,57 @@
+name: Verify
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-smoke-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build the server image
+        run: docker build -t embedding-server:verification .
+      - name: Prepare public speech fixtures
+        run: |
+          mkdir -p "${RUNNER_TEMP}/speech"
+          curl --retry 3 --connect-timeout 10 --max-time 60 -fsSL \
+            https://raw.githubusercontent.com/google-ai-edge/LiteRT-LM/v0.20.0/runtime/components/testdata/audio_sample.wav \
+            -o "${RUNNER_TEMP}/speech/short.wav"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import wave
+
+          fixtures = Path(os.environ["RUNNER_TEMP"]) / "speech"
+          with wave.open(str(fixtures / "short.wav"), "rb") as audio:
+              params = audio.getparams()
+              assert (params.nchannels, params.sampwidth, params.framerate) == (1, 2, 16000)
+              frames = audio.readframes(params.nframes)
+          with wave.open(str(fixtures / "long.wav"), "wb") as audio:
+              audio.setparams(params)
+              for _ in range(56):
+                  audio.writeframesraw(frames)
+          PY
+      - name: Check the shared listener and concurrent requests offline
+        run: |
+          docker run --rm --network none \
+            -v "${GITHUB_WORKSPACE}:/checks:ro" \
+            -v "${RUNNER_TEMP}/speech:/speech:ro" \
+            -e PYTHONPATH=/checks \
+            --entrypoint /app/.venv/bin/python embedding-server:verification \
+            /checks/transcription/smoke_test.py --speech /speech/short.wav --long /speech/long.wav
+      - name: Check WAV and multipart edge cases
+        run: |
+          docker run --rm --network none \
+            -v "${GITHUB_WORKSPACE}/transcription:/app/transcription:ro" \
+            --entrypoint /app/.venv/bin/python embedding-server:verification \
+            -m unittest discover -s transcription

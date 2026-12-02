@@ -1,0 +1,5 @@
+ai-edge-litert==2.4.1
+litert-lm-builder==0.20.0
+multipart==2.0.2
+numpy==2.5.5
+tokenizers==0.23.3
