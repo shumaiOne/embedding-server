@@ -115,6 +115,8 @@ def main():
             check_segments(*upload_file(args.speech), "en")
             test_client.test_text_embedding(model)
             test_client.test_image_embedding(model)
+            # Shumai sends a video's frames together to obtain one embedding.
+            test_client.test_image_embedding(model, frame_count=10)
             test_client.test_dimension_truncation(model)
             check_segments(*upload_file(args.speech, "en"), "en")
             if args.mandarin is not None:

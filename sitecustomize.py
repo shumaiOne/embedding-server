@@ -7,11 +7,9 @@ _orig_init = litert_lm.EmbeddingEngine.__init__
 
 
 def _patched_init(self, *args, **kwargs):
-  # Set default max_input_length to 8192 tokens (full context window)
-  kwargs.setdefault(
-      "max_input_length",
-      int(os.environ.get("LITERT_LM_MAX_INPUT_LENGTH", "8192")),
-  )
+  # LiteRT-LM passes None when no input limit is configured for the model.
+  if kwargs.get("max_input_length") is None:
+    kwargs["max_input_length"] = int(os.environ.get("LITERT_LM_MAX_INPUT_LENGTH", "8192"))
   # Set default vision tokens per frame to 140 (maximum vision signature)
   kwargs.setdefault(
       "vision_tokens_per_image",

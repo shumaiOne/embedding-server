@@ -61,8 +61,8 @@ def test_text_embedding(model_id: str):
     return embedding
 
 
-def test_image_embedding(model_id: str):
-    print("\nTesting POST /v1/embeddings (Image via Base64 URL) ...")
+def test_image_embedding(model_id: str, frame_count: int = 1):
+    print(f"\nTesting POST /v1/embeddings with {frame_count} image(s) ...")
     payload = {
         "model": model_id,
         "input": [
@@ -72,6 +72,7 @@ def test_image_embedding(model_id: str):
                     "url": f"data:image/jpeg;base64,{SAMPLE_JPEG_B64}"
                 },
             }
+            for _ in range(frame_count)
         ],
     }
     res = make_request("/v1/embeddings", payload)
