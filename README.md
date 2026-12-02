@@ -2,7 +2,7 @@
 
 A Docker image providing an OpenAI-compatible HTTP API (`/v1/embeddings`) for multimodal text and image embeddings powered by Google AI Edge's **LiteRT-LM** and **EmbeddingGemma 2 740M**.
 
-The model is pre-downloaded and registered during the Docker build, enabling completely offline and network-isolated execution.
+The image also supports optional **Whisper Tiny** transcription with segment timestamps on the same HTTP server. Both model bundles are included in the image for offline use.
 
 ---
 
@@ -110,6 +110,49 @@ curl -X POST http://localhost:9379/v1/embeddings \
   }'
 ```
 
+### 4. Transcribe audio with Whisper Tiny
+
+Set `TRANSCRIPTION_ENABLED=1` in the container environment to enable the route
+on port `9379`. For the included Compose setup:
+
+```bash
+TRANSCRIPTION_ENABLED=1 docker compose up --build
+```
+
+Extract mono 16 kHz PCM16 WAV audio from the video, then send it as a multipart
+upload:
+
+```bash
+ffmpeg -i input.mp4 -vn -ac 1 -ar 16000 -c:a pcm_s16le audio.wav
+curl -fsS http://localhost:9379/v1/audio/transcriptions \
+  -F file=@audio.wav -F model=whisper-tiny -F response_format=verbose_json
+```
+
+The server detects the spoken language. To override detection, add
+`-F language=zh` or another Whisper language code. The response returns
+segment start and end times in seconds from the first sample of the uploaded
+audio. If the audio track starts at an offset in the video, account for that
+offset when extracting the WAV or seeking in the video.
+
+```json
+{
+  "text": "Have a wonderful day!",
+  "language": "en",
+  "segments": [{"start": 4.18, "end": 5.68, "text": "Have a wonderful day!"}]
+}
+```
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `TRANSCRIPTION_ENABLED` | `0` | Enable Whisper Tiny transcription. The first request loads the model. |
+| `TRANSCRIPTION_THREADS` | `4` | CPU threads for Whisper inference. |
+| `TRANSCRIPTION_MAX_UPLOAD_BYTES` | `134217728` | Maximum multipart body size, including form fields. |
+
+An upload uses one transcription slot from the time the server starts reading
+it. Another transcription request receives HTTP `429` while that slot is busy.
+The server can still handle embeddings and model-list requests. Segment timings
+are approximate, and Whisper Tiny can repeat or misrecognize speech.
+
 ---
 
 ## Automated Testing
@@ -119,6 +162,10 @@ Run the included test suite against the running container:
 ```bash
 python3 test_client.py
 ```
+
+Run the WAV, windowing, and streaming upload tests with
+`python3 -m unittest discover -s transcription` after installing
+[`transcription/requirements.txt`](transcription/requirements.txt).
 
 ---
 

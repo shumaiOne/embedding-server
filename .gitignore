@@ -4,3 +4,7 @@ __pycache__/
 *$py.class
 .venv/
 .test_venv/
+/.research/
+/test.mp4
+/test-subtitled.mp4
+/test-transcription.txt

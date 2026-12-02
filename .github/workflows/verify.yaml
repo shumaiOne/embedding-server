@@ -1,0 +1,48 @@
+name: Verify
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-smoke-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the server image
+        run: docker build -t embedding-server:verification .
+      - name: Prepare public speech fixtures
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          mkdir -p "${RUNNER_TEMP}/speech"
+          curl --retry 3 -fsSL \
+            https://raw.githubusercontent.com/google-ai-edge/LiteRT-LM/v0.20.0/runtime/components/testdata/audio_sample.wav \
+            -o "${RUNNER_TEMP}/speech/source.wav"
+          ffmpeg -nostdin -v error -i "${RUNNER_TEMP}/speech/source.wav" \
+            -ac 1 -ar 16000 -c:a pcm_s16le "${RUNNER_TEMP}/speech/short.wav"
+          ffmpeg -nostdin -v error -stream_loop 55 -i "${RUNNER_TEMP}/speech/short.wav" \
+            -c:a pcm_s16le "${RUNNER_TEMP}/speech/long.wav"
+      - name: Check the shared listener and concurrent requests offline
+        run: |
+          docker run --rm --network none \
+            -v "${GITHUB_WORKSPACE}:/checks:ro" \
+            -v "${RUNNER_TEMP}/speech:/speech:ro" \
+            -e PYTHONPATH=/checks \
+            --entrypoint /app/.venv/bin/python embedding-server:verification \
+            /checks/transcription/smoke_test.py --speech /speech/short.wav --long /speech/long.wav
+      - name: Check WAV and multipart edge cases
+        run: |
+          docker run --rm --network none \
+            -v "${GITHUB_WORKSPACE}/transcription:/app/transcription:ro" \
+            --entrypoint /app/.venv/bin/python embedding-server:verification \
+            -m unittest discover -s transcription

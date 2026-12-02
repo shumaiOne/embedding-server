@@ -11,6 +11,10 @@ services:
     container_name: litert-embedding-server
     ports:
       - "9379:9379"
+    environment:
+      TRANSCRIPTION_ENABLED: "${TRANSCRIPTION_ENABLED:-0}"
+      TRANSCRIPTION_THREADS: "${TRANSCRIPTION_THREADS:-4}"
+      TRANSCRIPTION_MAX_UPLOAD_BYTES: "${TRANSCRIPTION_MAX_UPLOAD_BYTES:-134217728}"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9379/v1/models"]

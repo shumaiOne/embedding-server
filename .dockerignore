@@ -5,3 +5,7 @@ __pycache__
 .git
 .gitignore
 .DS_Store
+.research
+test.mp4
+test-subtitled.mp4
+test-transcription.txt
