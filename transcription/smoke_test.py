@@ -6,7 +6,6 @@ from contextlib import contextmanager
 from http.client import HTTPConnection
 from io import BytesIO
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -70,11 +69,8 @@ def check_segments(status, result, language):
 
 
 @contextmanager
-def running_server(enabled):
-    process = subprocess.Popen(
-        [sys.executable, "-m", "serve"],
-        env={**os.environ, "TRANSCRIPTION_ENABLED": str(int(enabled))},
-    )
+def running_server():
+    process = subprocess.Popen([sys.executable, "-m", "serve"])
     try:
         for _ in range(100):
             assert process.poll() is None, "Server exited during startup"
@@ -99,10 +95,7 @@ def main():
     parser.add_argument("--mandarin", type=Path)
     args = parser.parse_args()
 
-    with running_server(False):
-        assert upload(BytesIO(b"invalid"), 7)[0] == 404
-
-    with running_server(True) as model:
+    with running_server() as model:
         with ThreadPoolExecutor(max_workers=1) as tasks:
             # Warm both runtimes and run the existing embeddings regression tests.
             check_segments(*upload_file(args.speech), "en")

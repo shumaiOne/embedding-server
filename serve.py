@@ -23,12 +23,7 @@ class TranscriptionSettings:
     max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES
 
     @classmethod
-    def from_environment(cls):
-        enabled = os.environ.get("TRANSCRIPTION_ENABLED", "0").lower()
-        if enabled in {"0", "false"}:
-            return None
-        if enabled not in {"1", "true"}:
-            raise ValueError("TRANSCRIPTION_ENABLED must be 0, 1, false, or true")
+    def from_environment(cls) -> "TranscriptionSettings":
         model_path = Path(
             os.environ.get("TRANSCRIPTION_MODEL_PATH", "/app/whisper/whisper-tiny.litertlm")
         )
@@ -36,8 +31,6 @@ class TranscriptionSettings:
         limit = int(os.environ.get("TRANSCRIPTION_MAX_UPLOAD_BYTES", str(DEFAULT_MAX_UPLOAD_BYTES)))
         if threads < 1 or limit < 1:
             raise ValueError("TRANSCRIPTION_THREADS and TRANSCRIPTION_MAX_UPLOAD_BYTES must be positive")
-        if not model_path.is_file():
-            raise ValueError(f"Missing Whisper model: {model_path}")
         return cls(model_path, threads, limit)
 
 
@@ -50,22 +43,20 @@ class CombinedHandler(OpenAIHandler):
             return
 
         self.close_connection = True
-        settings = self.server.transcription_settings
-        if settings is None:
-            send_error(self, HTTPStatus.NOT_FOUND, "Transcription is disabled")
-            return
         if not self.server.transcription_lock.acquire(blocking=False):
             send_error(self, HTTPStatus.TOO_MANY_REQUESTS, "A transcription is already running")
             return
         try:
             self.connection.settimeout(30)
-            handle_transcription(self, lambda: self.server.whisper, settings.max_upload_bytes)
+            handle_transcription(
+                self, lambda: self.server.whisper, self.server.transcription_settings.max_upload_bytes
+            )
         finally:
             self.server.transcription_lock.release()
 
 
 class CombinedServer(ThreadingMixIn, LiteRTLMServer):
-    def __init__(self, address, transcription_settings: TranscriptionSettings | None):
+    def __init__(self, address, transcription_settings: TranscriptionSettings):
         self.transcription_settings = transcription_settings
         self.transcription_lock = Lock()
         self.litert_lm_lock = Lock()
@@ -76,7 +67,6 @@ class CombinedServer(ThreadingMixIn, LiteRTLMServer):
         from transcription.whisper import WhisperTiny
 
         settings = self.transcription_settings
-        assert settings is not None
         return WhisperTiny(settings.model_path, settings.threads)
 
 

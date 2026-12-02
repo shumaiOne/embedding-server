@@ -2,7 +2,7 @@
 
 A Docker image providing an OpenAI-compatible HTTP API (`/v1/embeddings`) for multimodal text and image embeddings powered by Google AI Edge's **LiteRT-LM** and **EmbeddingGemma 2 740M**.
 
-The image also supports optional **Whisper Tiny** transcription with segment timestamps on the same HTTP server. Both model bundles are included in the image for offline use.
+The image also serves **Whisper Tiny** transcription with segment timestamps on the same HTTP server. Both model bundles are included in the image for offline use.
 
 ---
 
@@ -112,12 +112,8 @@ curl -X POST http://localhost:9379/v1/embeddings \
 
 ### 4. Transcribe audio with Whisper Tiny
 
-Set `TRANSCRIPTION_ENABLED=1` in the container environment to enable the route
-on port `9379`. For the included Compose setup:
-
-```bash
-TRANSCRIPTION_ENABLED=1 docker compose up --build
-```
+The endpoint is available on port `9379`. The server loads the Whisper model
+on the first valid transcription request and reuses it for later requests.
 
 Extract mono 16 kHz PCM16 WAV audio from the video, then send it as a multipart
 upload:
@@ -144,7 +140,6 @@ offset when extracting the WAV or seeking in the video.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
-| `TRANSCRIPTION_ENABLED` | `0` | Enable Whisper Tiny transcription. The first request loads the model. |
 | `TRANSCRIPTION_THREADS` | `4` | CPU threads for Whisper inference. |
 | `TRANSCRIPTION_MAX_UPLOAD_BYTES` | `134217728` | Maximum multipart body size, including form fields. |
 
