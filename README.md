@@ -148,6 +148,18 @@ it. Another transcription request receives HTTP `429` while that slot is busy.
 The server can still handle embeddings and model-list requests. Segment timings
 are approximate, and Whisper Tiny can repeat or misrecognize speech.
 
+#### List transcription languages
+
+```bash
+curl -fsS http://localhost:9379/v1/audio/transcriptions/languages
+```
+
+The response contains the model ID and all 99 supported languages, sorted by
+English name. Each entry has a `code` and a `name`, for example
+`{"code":"zh","name":"Chinese"}`. Pass the selected code as the multipart
+`language` field. Omit the field for automatic language detection. The endpoint
+returns the list without loading Whisper.
+
 ---
 
 ## Automated Testing

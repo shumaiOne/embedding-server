@@ -60,7 +60,7 @@ COPY --from=builder /app/whisper /app/whisper
 # Configure 8192 context window and 140 vision tokens per frame
 COPY sitecustomize.py /app/.venv/lib/python3.14/site-packages/sitecustomize.py
 COPY serve.py /app/serve.py
-COPY transcription/server.py transcription/whisper.py /app/transcription/
+COPY transcription/languages.py transcription/server.py transcription/whisper.py /app/transcription/
 
 EXPOSE 9379
 

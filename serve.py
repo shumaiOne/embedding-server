@@ -15,7 +15,14 @@ from threading import Lock
 from litert_lm_cli.commands.serve.openai_handler import OpenAIHandler
 from litert_lm_cli.commands.serve.util import LiteRTLMServer
 
-from transcription.server import DEFAULT_MAX_UPLOAD_BYTES, ROUTE, handle_transcription, send_error
+from transcription.server import (
+    DEFAULT_MAX_UPLOAD_BYTES,
+    LANGUAGES_ROUTE,
+    ROUTE,
+    handle_languages,
+    handle_transcription,
+    send_error,
+)
 
 
 @dataclass(frozen=True)
@@ -37,6 +44,12 @@ class TranscriptionSettings:
 
 
 class CombinedHandler(OpenAIHandler):
+    def do_GET(self) -> None:
+        if self.path.split("?", 1)[0] == LANGUAGES_ROUTE:
+            handle_languages(self)
+            return
+        super().do_GET()
+
     def do_POST(self) -> None:
         if self.path.split("?", 1)[0] != ROUTE:
             # Preserve serialized access to LiteRT-LM's shared engine caches.

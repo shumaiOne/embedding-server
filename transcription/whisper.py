@@ -16,6 +16,8 @@ from litert_lm_builder import litertlm_builder
 import numpy as np
 from tokenizers import Tokenizer
 
+from .languages import WHISPER_TINY_LANGUAGES
+
 
 SAMPLE_RATE = 16_000
 WINDOW_MS = 30_000
@@ -27,14 +29,6 @@ QUIET_SEAM_MS = 300
 MAX_DECODER_STEPS = 256
 QUIET_FRAME_RMS = 0.005
 FRAME_SAMPLES = SAMPLE_RATE * TIMESTAMP_STEP_MS // 1000
-# Language tokens in the multilingual stateful Whisper Tiny bundle.
-LANGUAGE_CODES = frozenset("""
-    en zh de es ru ko fr ja pt tr pl ca nl ar sv it id hi fi vi he uk el ms
-    cs ro da hu ta no th ur hr bg lt la mi ml cy sk te fa lv bn sr az sl kn
-    et mk br eu is hy ne mn bs kk sq sw gl mr pa si km sn yo so af oc ka be
-    tg sd gu am yi lo uz fo ht ps tk nn mt sa lb my bo tl mg as tt haw ln ha
-    ba jw su
-""".split())
 
 
 @dataclass(frozen=True)
@@ -50,7 +44,7 @@ class TranscriptionInputError(ValueError):
 
 def normalize_language(language: str) -> str:
     code = language.strip().lower().replace("_", "-").split("-")[0]
-    if code not in LANGUAGE_CODES:
+    if code not in WHISPER_TINY_LANGUAGES:
         raise TranscriptionInputError(f"Unsupported Whisper language: {language!r}")
     return code
 

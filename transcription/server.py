@@ -9,8 +9,11 @@ from tempfile import TemporaryFile
 
 from multipart import MultipartError, MultipartSegment, PushMultipartParser
 
+from .languages import WHISPER_TINY_LANGUAGES
+
 
 ROUTE = "/v1/audio/transcriptions"
+LANGUAGES_ROUTE = f"{ROUTE}/languages"
 MODEL = "whisper-tiny"
 DEFAULT_MAX_UPLOAD_BYTES = 128 * 1024 * 1024
 FORM_FIELDS = {"file", "model", "language", "response_format", "timestamp_granularities[]"}
@@ -106,6 +109,14 @@ def send_json(handler, status: HTTPStatus, payload: dict) -> None:
 
 def send_error(handler, status: HTTPStatus, message: str) -> None:
     send_json(handler, status, {"error": {"message": message}})
+
+
+def handle_languages(handler) -> None:
+    languages = [
+        {"code": code, "name": name}
+        for code, name in sorted(WHISPER_TINY_LANGUAGES.items(), key=lambda entry: entry[1])
+    ]
+    send_json(handler, HTTPStatus.OK, {"model": MODEL, "languages": languages})
 
 
 def handle_transcription(handler, get_transcriber, max_upload_bytes: int) -> None:

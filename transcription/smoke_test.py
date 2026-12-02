@@ -110,6 +110,13 @@ def main():
     args = parser.parse_args()
 
     with running_server() as model:
+        supported = test_client.make_request("/v1/audio/transcriptions/languages")
+        assert supported["model"] == "whisper-tiny"
+        languages = supported["languages"]
+        names_by_code = {entry["code"]: entry["name"] for entry in languages}
+        assert len(languages) == len(names_by_code) == 99
+        assert names_by_code["en"] == "English" and names_by_code["zh"] == "Chinese"
+
         with ThreadPoolExecutor(max_workers=1) as tasks:
             # Warm both runtimes and run the existing embeddings regression tests.
             check_segments(*upload_file(args.speech), "en")
