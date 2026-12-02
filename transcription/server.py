@@ -112,9 +112,11 @@ def handle_transcription(handler, get_transcriber, max_upload_bytes: int) -> Non
     try:
         with TemporaryFile() as upload:
             language = read_upload(handler.headers, handler.rfile, upload, max_upload_bytes)
-            from .whisper import TranscriptionInputError, open_wav
+            from .whisper import TranscriptionInputError, normalize_language, open_wav
 
             try:
+                if language is not None:
+                    language = normalize_language(language)
                 with open_wav(upload) as audio:
                     result = get_transcriber().transcribe(audio, language)
             except TranscriptionInputError as exc:

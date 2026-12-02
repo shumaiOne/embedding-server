@@ -1,12 +1,14 @@
 """Serve LiteRT-LM embeddings and Whisper transcription on one HTTP listener."""
 
 import argparse
+from contextlib import suppress
 from dataclasses import dataclass
 from functools import cached_property
 from http import HTTPStatus
 import os
 from pathlib import Path
 import signal
+from socket import SHUT_RDWR
 from socketserver import ThreadingMixIn
 from threading import Lock
 
@@ -60,7 +62,30 @@ class CombinedServer(ThreadingMixIn, LiteRTLMServer):
         self.transcription_settings = transcription_settings
         self.transcription_lock = Lock()
         self.litert_lm_lock = Lock()
+        self.connections = set()
+        self.connections_lock = Lock()
         super().__init__(address, CombinedHandler)
+
+    def get_request(self):
+        request, address = super().get_request()
+        with self.connections_lock:
+            self.connections.add(request)
+        return request, address
+
+    def shutdown_request(self, request) -> None:
+        with self.connections_lock:
+            self.connections.discard(request)
+        super().shutdown_request(request)
+
+    def server_close(self) -> None:
+        # Interrupt workers blocked on socket reads before ThreadingMixIn joins
+        # them. Engine cleanup happens afterwards, when no worker can use it.
+        with self.connections_lock:
+            connections = tuple(self.connections)
+        for connection in connections:
+            with suppress(OSError):
+                connection.shutdown(SHUT_RDWR)
+        super().server_close()
 
     @cached_property
     def whisper(self):

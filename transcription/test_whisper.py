@@ -36,6 +36,13 @@ class WavTest(unittest.TestCase):
             with open_wav(truncated):
                 self.fail("The truncated WAV was accepted")
 
+    def test_rejects_data_chunk_extending_beyond_riff(self):
+        raw = bytearray(self.make_wav().getvalue())
+        raw[4:8] = (36).to_bytes(4, "little")
+        with self.assertRaisesRegex(TranscriptionInputError, "readable WAV"):
+            with open_wav(BytesIO(raw)):
+                self.fail("The malformed RIFF was accepted")
+
 
 class SegmentTimingTest(unittest.TestCase):
     def test_rewinds_to_start_of_segment_at_window_edge(self):

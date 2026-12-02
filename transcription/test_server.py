@@ -3,8 +3,10 @@ from http import HTTPStatus
 from io import BytesIO
 from tempfile import TemporaryFile
 import unittest
+from unittest.mock import Mock
+import wave
 
-from transcription.server import UploadError, read_upload
+from transcription.server import UploadError, handle_transcription, read_upload
 
 
 BOUNDARY = b"test-boundary"
@@ -61,6 +63,18 @@ class UploadTest(unittest.TestCase):
         body = multipart_body([("file", b"audio bytes"), ("file", b"second file")])
         with TemporaryFile() as audio, self.assertRaisesRegex(UploadError, "duplicate form field"):
             read_upload(headers_for(body), BytesIO(body), audio, len(body))
+
+    def test_invalid_language_does_not_load_whisper(self):
+        wav = BytesIO()
+        with wave.open(wav, "wb") as audio:
+            audio.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+            audio.writeframes(bytes(32000))
+        body = multipart_body([("file", wav.getvalue()), ("language", b"zz")])
+        handler = Mock(headers=headers_for(body), rfile=BytesIO(body))
+        get_transcriber = Mock()
+        handle_transcription(handler, get_transcriber, len(body))
+        handler.send_response.assert_called_once_with(HTTPStatus.BAD_REQUEST)
+        get_transcriber.assert_not_called()
 
 
 if __name__ == "__main__":

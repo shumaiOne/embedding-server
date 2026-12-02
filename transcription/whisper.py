@@ -27,6 +27,14 @@ QUIET_SEAM_MS = 300
 MAX_DECODER_STEPS = 256
 QUIET_FRAME_RMS = 0.005
 FRAME_SAMPLES = SAMPLE_RATE * TIMESTAMP_STEP_MS // 1000
+# Language tokens in the multilingual stateful Whisper Tiny bundle.
+LANGUAGE_CODES = frozenset("""
+    en zh de es ru ko fr ja pt tr pl ca nl ar sv it id hi fi vi he uk el ms
+    cs ro da hu ta no th ur hr bg lt la mi ml cy sk te fa lv bn sr az sl kn
+    et mk br eu is hy ne mn bs kk sq sw gl mr pa si km sn yo so af oc ka be
+    tg sd gu am yi lo uz fo ht ps tk nn mt sa lb my bo tl mg as tt haw ln ha
+    ba jw su
+""".split())
 
 
 @dataclass(frozen=True)
@@ -40,10 +48,19 @@ class TranscriptionInputError(ValueError):
     """The uploaded audio or language hint is invalid."""
 
 
+def normalize_language(language: str) -> str:
+    code = language.strip().lower().replace("_", "-").split("-")[0]
+    if code not in LANGUAGE_CODES:
+        raise TranscriptionInputError(f"Unsupported Whisper language: {language!r}")
+    return code
+
+
 @contextmanager
 def open_wav(stream: BinaryIO) -> Iterator[wave.Wave_read]:
+    audio = None
     try:
-        with wave.open(stream, "rb") as audio:
+        try:
+            audio = wave.open(stream, "rb")
             audio_format = (audio.getframerate(), audio.getnchannels(), audio.getsampwidth())
             if audio_format != (SAMPLE_RATE, 1, 2):
                 raise TranscriptionInputError("Expected a 16 kHz mono PCM16 WAV file")
@@ -53,9 +70,12 @@ def open_wav(stream: BinaryIO) -> Iterator[wave.Wave_read]:
             if len(audio.readframes(1)) != 2:
                 raise TranscriptionInputError("WAV data is truncated")
             audio.rewind()
-            yield audio
-    except (EOFError, wave.Error) as exc:
-        raise TranscriptionInputError("Expected a readable WAV file") from exc
+        except (EOFError, RuntimeError, wave.Error) as exc:
+            raise TranscriptionInputError("Expected a readable WAV file") from exc
+        yield audio
+    finally:
+        if audio is not None:
+            audio.close()
 
 
 def read_window(audio: wave.Wave_read, offset: int, num_frames: int) -> np.ndarray:
@@ -195,7 +215,7 @@ class WhisperTiny:
         self.filters = slaney_mel_filters()
 
     def language_token(self, language: str) -> int:
-        code = language.strip().lower().replace("_", "-").split("-")[0]
+        code = normalize_language(language)
         token = self.tokenizer.token_to_id(f"<|{code}|>")
         if token is None or not self.sot < token < self.transcribe_token - 1:
             raise TranscriptionInputError(f"Unsupported Whisper language: {language!r}")

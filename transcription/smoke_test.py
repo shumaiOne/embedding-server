@@ -7,6 +7,7 @@ from http.client import HTTPConnection
 from io import BytesIO
 import json
 from pathlib import Path
+import socket
 import subprocess
 import sys
 from threading import Event
@@ -59,18 +60,21 @@ def upload_file(path: Path, language=None, sent=None):
         return upload(audio, path.stat().st_size, language, sent)
 
 
-def check_segments(status, result, language):
+def check_segments(status, result, language, duration=None):
     assert status == 200 and result["language"] == language, (status, result)
     assert result["text"] and result["segments"], result
     previous_end = 0
     for segment in result["segments"]:
         assert previous_end <= segment["start"] < segment["end"] and segment["text"], segment
         previous_end = segment["end"]
+    if duration is not None:
+        assert previous_end <= duration + 0.001
 
 
 @contextmanager
 def running_server():
     process = subprocess.Popen([sys.executable, "-m", "serve"])
+    idle_connection = None
     try:
         for _ in range(100):
             assert process.poll() is None, "Server exited during startup"
@@ -82,9 +86,19 @@ def running_server():
         else:
             raise RuntimeError("Server did not become ready")
         yield model
+        idle_connection = socket.create_connection(("127.0.0.1", 9379), timeout=5)
+        test_client.test_models()
     finally:
         process.terminate()
-        process.wait(timeout=30)
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+            raise
+        finally:
+            if idle_connection is not None:
+                idle_connection.close()
 
 
 def main():
@@ -128,7 +142,11 @@ def main():
             test_client.test_text_embedding(model)
             assert not long_request.done(), "Transcription completed before the embedding response"
             print(f"Concurrent embedding elapsed: {monotonic() - started:.3f} s", flush=True)
-            check_segments(*long_request.result(), args.long_language)
+            status, result = long_request.result()
+            with wave.open(str(args.long), "rb") as audio:
+                duration = audio.getnframes() / audio.getframerate()
+            check_segments(status, result, args.long_language, duration)
+            assert result["segments"][-1]["end"] >= duration - 12, "Missing final speech"
     print("Offline combined server smoke test passed.", flush=True)
 
 
