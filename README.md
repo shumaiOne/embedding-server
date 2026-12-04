@@ -2,7 +2,7 @@
 
 A Docker image providing an OpenAI-compatible HTTP API (`/v1/embeddings`) for multimodal text and image embeddings powered by Google AI Edge's **LiteRT-LM** and **EmbeddingGemma 2 740M**.
 
-The image also serves **Whisper Tiny** transcription with segment timestamps on the same HTTP server. Both model bundles are included in the image for offline use.
+The image also serves **Whisper Small** transcription with segment timestamps on the same HTTP server. Both model bundles are included in the image for offline use.
 
 ---
 
@@ -110,7 +110,7 @@ curl -X POST http://localhost:9379/v1/embeddings \
   }'
 ```
 
-### 4. Transcribe audio with Whisper Tiny
+### 4. Transcribe audio with Whisper Small
 
 The endpoint is available on port `9379`. The server loads the Whisper model
 on the first valid transcription request and reuses it for later requests.
@@ -121,7 +121,7 @@ upload:
 ```bash
 ffmpeg -i input.mp4 -vn -ac 1 -ar 16000 -c:a pcm_s16le audio.wav
 curl -fsS http://localhost:9379/v1/audio/transcriptions \
-  -F file=@audio.wav -F model=whisper-tiny -F response_format=verbose_json
+  -F file=@audio.wav -F model=whisper-small -F response_format=verbose_json
 ```
 
 The server detects the spoken language. To override detection, add
@@ -146,7 +146,7 @@ offset when extracting the WAV or seeking in the video.
 An upload uses one transcription slot from the time the server starts reading
 it. Another transcription request receives HTTP `429` while that slot is busy.
 The server can still handle embeddings and model-list requests. Segment timings
-are approximate, and Whisper Tiny can repeat or misrecognize speech.
+are approximate, and Whisper Small can repeat or misrecognize speech.
 
 #### List transcription languages
 

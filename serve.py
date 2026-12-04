@@ -34,7 +34,7 @@ class TranscriptionSettings:
     @classmethod
     def from_environment(cls) -> "TranscriptionSettings":
         model_path = Path(
-            os.environ.get("TRANSCRIPTION_MODEL_PATH", "/app/whisper/whisper-tiny.litertlm")
+            os.environ.get("TRANSCRIPTION_MODEL_PATH", "/app/whisper/whisper-small-i8.litertlm")
         )
         threads = int(os.environ.get("TRANSCRIPTION_THREADS", "4"))
         limit = int(os.environ.get("TRANSCRIPTION_MAX_UPLOAD_BYTES", str(DEFAULT_MAX_UPLOAD_BYTES)))
@@ -102,10 +102,10 @@ class CombinedServer(ThreadingMixIn, LiteRTLMServer):
 
     @cached_property
     def whisper(self):
-        from transcription.whisper import WhisperTiny
+        from transcription.whisper import Whisper
 
         settings = self.transcription_settings
-        return WhisperTiny(settings.model_path, settings.threads)
+        return Whisper(settings.model_path, settings.threads)
 
 
 def main() -> None:

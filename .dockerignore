@@ -9,3 +9,4 @@ __pycache__
 test.mp4
 test-subtitled.mp4
 test-transcription.txt
+*.litertlm
