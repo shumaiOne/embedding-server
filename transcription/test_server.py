@@ -31,7 +31,7 @@ def headers_for(body: bytes) -> Message:
 class UploadTest(unittest.TestCase):
     def test_streams_file_and_accepts_language_after_it(self):
         wav = b"audio bytes" * 20_000
-        body = multipart_body([("file", wav), ("model", b"whisper-tiny"), ("language", b"zh")])
+        body = multipart_body([("file", wav), ("model", b"whisper-small"), ("language", b"zh")])
         read_sizes = []
 
         class RecordingStream(BytesIO):

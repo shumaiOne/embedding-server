@@ -1,4 +1,4 @@
-"""Batch transcription with the LiteRT-LM stateful Whisper Tiny bundle."""
+"""Batch transcription with the LiteRT-LM stateful Whisper bundle."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -16,7 +16,7 @@ from litert_lm_builder import litertlm_builder
 import numpy as np
 from tokenizers import Tokenizer
 
-from .languages import WHISPER_TINY_LANGUAGES
+from .languages import WHISPER_LANGUAGES
 
 
 SAMPLE_RATE = 16_000
@@ -44,7 +44,7 @@ class TranscriptionInputError(ValueError):
 
 def normalize_language(language: str) -> str:
     code = language.strip().lower().replace("_", "-").split("-")[0]
-    if code not in WHISPER_TINY_LANGUAGES:
+    if code not in WHISPER_LANGUAGES:
         raise TranscriptionInputError(f"Unsupported Whisper language: {language!r}")
     return code
 
@@ -131,7 +131,7 @@ def quiet_split_ms(window: np.ndarray) -> int | None:
 
 
 def trim_quiet_edges(audio: np.ndarray, start_ms: int, end_ms: int) -> tuple[int, int]:
-    # Tiny can place its first boundary at zero even after seconds of silence.
+    # Whisper can place its first boundary at zero even after seconds of silence.
     start_sample = start_ms * SAMPLE_RATE // 1000
     end_sample = end_ms * SAMPLE_RATE // 1000
     audible = np.flatnonzero(~quiet_frames(audio[start_sample:end_sample]))
@@ -170,10 +170,10 @@ def choose_segments(
     return committed, resume_ms
 
 
-class WhisperTiny:
+class Whisper:
     def __init__(self, bundle_path: Path, threads: int):
-        # Use the same graph and tokenizer as LiteRT-LM's stateful Whisper Tiny.
-        with tempfile.TemporaryDirectory(prefix="whisper-tiny-") as directory:
+        # Load the graph and tokenizer from a LiteRT-LM stateful Whisper bundle.
+        with tempfile.TemporaryDirectory(prefix="whisper-") as directory:
             manifest = Path(litertlm_builder.unpack(str(bundle_path), directory))
             sections = {
                 row["section_type"]: manifest.parent / row["data_path"]
@@ -190,12 +190,28 @@ class WhisperTiny:
         self.decode = self.runtime.get_signature_runner("decode")
         inputs = self.decode.get_input_details()
         outputs = self.decode.get_output_details()
+        state_count = len(inputs) - 2
         if (
             tuple(self.encode.get_input_details()["args_0"]["shape"]) != (1, 80, 3000)
             or tuple(outputs["output_0"]["shape"]) != (1, 1, 51865)
-            or set(inputs) != {f"args_{index}" for index in range(11)}
+            or state_count < 3
+            or state_count % 2 == 0
+            or set(inputs) != {f"args_{index}" for index in range(state_count + 2)}
+            or set(outputs) != {f"output_{index}" for index in range(state_count + 1)}
+            or int(inputs["args_3"]["shape"][2]) < MAX_DECODER_STEPS
         ):
-            raise ValueError("Expected the stateful Whisper Tiny encoder and decoder")
+            raise ValueError("Expected a stateful Whisper encoder and decoder")
+        for index in range(1, state_count + 1):
+            in_info = inputs[f"args_{index + 1}"]
+            out_info = outputs[f"output_{index}"]
+            if (
+                tuple(in_info["shape"]) != tuple(out_info["shape"])
+                or in_info["dtype"] != out_info["dtype"]
+            ):
+                raise ValueError("Mismatched stateful Whisper decoder cache tensors")
+        self.state_mapping = tuple(
+            (f"args_{index + 1}", f"output_{index}") for index in range(1, state_count + 1)
+        )
         self.initial_state = {
             name: np.zeros(info["shape"], dtype=info["dtype"])
             for name, info in inputs.items()
@@ -220,7 +236,7 @@ class WhisperTiny:
     ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
         token_input = np.array([[token]], dtype=np.int32)
         decoded = self.decode(args_0=encoded, args_1=token_input, **state)
-        next_state = {f"args_{i + 1}": decoded[f"output_{i}"] for i in range(1, 10)}
+        next_state = {arg: decoded[out] for arg, out in self.state_mapping}
         return decoded["output_0"][0, 0], next_state
 
     def language_scores(self, window: np.ndarray) -> np.ndarray | None:

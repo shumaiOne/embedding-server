@@ -111,7 +111,7 @@ def main():
 
     with running_server() as model:
         supported = test_client.make_request("/v1/audio/transcriptions/languages")
-        assert supported["model"] == "whisper-tiny"
+        assert supported["model"] == "whisper-small"
         languages = supported["languages"]
         names_by_code = {entry["code"]: entry["name"] for entry in languages}
         assert len(languages) == len(names_by_code) == 99

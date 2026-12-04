@@ -1,4 +1,4 @@
-"""HTTP request handling and a local CLI for Whisper Tiny transcription."""
+"""HTTP request handling and a local CLI for Whisper Small transcription."""
 
 import argparse
 from http import HTTPStatus
@@ -9,12 +9,12 @@ from tempfile import TemporaryFile
 
 from multipart import MultipartError, MultipartSegment, PushMultipartParser
 
-from .languages import WHISPER_TINY_LANGUAGES
+from .languages import WHISPER_LANGUAGES
 
 
 ROUTE = "/v1/audio/transcriptions"
 LANGUAGES_ROUTE = f"{ROUTE}/languages"
-MODEL = "whisper-tiny"
+MODEL = "whisper-small"
 DEFAULT_MAX_UPLOAD_BYTES = 128 * 1024 * 1024
 FORM_FIELDS = {"file", "model", "language", "response_format", "timestamp_granularities[]"}
 
@@ -114,7 +114,7 @@ def send_error(handler, status: HTTPStatus, message: str) -> None:
 def handle_languages(handler) -> None:
     languages = [
         {"code": code, "name": name}
-        for code, name in sorted(WHISPER_TINY_LANGUAGES.items(), key=lambda entry: entry[1])
+        for code, name in sorted(WHISPER_LANGUAGES.items(), key=lambda entry: entry[1])
     ]
     send_json(handler, HTTPStatus.OK, {"model": MODEL, "languages": languages})
 
@@ -146,10 +146,10 @@ def handle_transcription(handler, get_transcriber, max_upload_bytes: int) -> Non
 
 
 def main() -> None:
-    from .whisper import WhisperTiny, open_wav
+    from .whisper import Whisper, open_wav
 
-    parser = argparse.ArgumentParser(description="Transcribe a WAV file with Whisper Tiny")
-    parser.add_argument("--model", type=Path, required=True, help="Stateful Whisper Tiny .litertlm")
+    parser = argparse.ArgumentParser(description="Transcribe a WAV file with Whisper Small")
+    parser.add_argument("--model", type=Path, required=True, help="Stateful Whisper .litertlm")
     parser.add_argument("--audio", type=Path, required=True)
     parser.add_argument("--language", help="Override the detected language")
     parser.add_argument("--threads", type=int, default=4)
@@ -157,7 +157,7 @@ def main() -> None:
     if args.threads < 1:
         parser.error("--threads must be positive")
 
-    transcriber = WhisperTiny(args.model, args.threads)
+    transcriber = Whisper(args.model, args.threads)
     with args.audio.open("rb") as stream, open_wav(stream) as audio:
         print(json.dumps(transcriber.transcribe(audio, args.language), ensure_ascii=False))
 

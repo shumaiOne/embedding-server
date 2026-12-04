@@ -31,10 +31,10 @@ RUN litert-lm import --from-huggingface-repo="${MODEL_REPO}" "${MODEL_FILE}" "${
 # Pin the Whisper model separately from the LiteRT-LM embedding registry.
 RUN mkdir -p /app/whisper && \
     python -c 'import sys; from urllib.request import urlretrieve; urlretrieve(sys.argv[1], sys.argv[2])' \
-      "https://huggingface.co/litert-community/whisper-tiny/resolve/9d0bc311c487b282cd37dc846a0a75624e0bcd74/whisper_tiny_30s_i8_stateful.litertlm" \
-      /app/whisper/whisper-tiny.litertlm && \
+      "https://github.com/shumaiOne/embedding-server/releases/download/models-whisper-small-v1/whisper-small-i8.litertlm" \
+      /app/whisper/whisper-small-i8.litertlm && \
     sha256sum -c <<'CHECKSUM'
-acb6585d69c9c5bc7d392608d1da0a946cd18e0bd59677da95e78b40bc8d7a26  /app/whisper/whisper-tiny.litertlm
+76ae625f5cee1a67d003937a43049d7bd13e7e61380875a4618de8a87d91fff5  /app/whisper/whisper-small-i8.litertlm
 CHECKSUM
 
 # ------------------------------------------------------------------------------

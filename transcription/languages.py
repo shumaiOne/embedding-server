@@ -1,7 +1,7 @@
-"""Language codes and display names for the bundled multilingual Whisper Tiny."""
+"""Language codes and display names for the bundled multilingual Whisper model."""
 
 # Use the codes from the model's tokenizer, including "jw" for Javanese.
-WHISPER_TINY_LANGUAGES = {
+WHISPER_LANGUAGES = {
     "af": "Afrikaans",
     "am": "Amharic",
     "ar": "Arabic",
